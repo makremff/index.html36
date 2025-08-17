@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎬 TON Ads</title>
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#f5f7fb; display:flex; justify-content:center; align-items:center; height:100vh; }
+.container { text-align:center; background:white; padding:30px; border-radius:12px; box-shadow:0 4px 10px rgba(0,0,0,0.1); position:relative; width:350px; }
+button { padding:12px 24px; border:none; border-radius:8px; background:#007bff; color:white; font-weight:bold; cursor:pointer; margin:5px; }
+button:disabled { background:#999; cursor:not-allowed; }
+#status { margin-top:15px; font-weight:bold; }
+#counter { margin-top:10px; color:#555; }
+#rewardBox {
+    position:absolute;
+    top:-40px; 
+    left:50%;
+    transform:translateX(-50%);
+    background: #ffeb3b;
+    padding: 8px 16px;
+    border-radius: 12px;
+    font-weight:bold;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    display:none;
+    animation: fadeOut 2s forwards;
+}
+@keyframes fadeOut {
+    0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+}
+
+/* مربع الرصيد */
+#balanceBox {
+    background: #f1f1f1;
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+#balanceBox span { font-weight:bold; }
+#walletBtn { background:#28a745; }
+#withdrawBtn { background:#ff5722; }
+</style>
+<script src='//libtl.com/sdk.js' data-zone='9731148' data-sdk='show_9731148'></script>
+</head>
+<body>
+<div class="container">
+  <div id="rewardBox">+20 Shiba 🪙</div>
+
+  <!-- مربع الرصيد والمحفظة -->
+  <div id="balanceBox">
+      <span>Balance: <span id="balance">0</span> Shiba 🪙</span>
+      <div>
+          <button id="walletBtn">💼 Wallet</button>
+          <button id="withdrawBtn" disabled>💸 Withdraw</button>
+      </div>
+  </div>
+
+  <h2>🎬 Watch Ads</h2>
+  <button id="manualBtn">▶ Watch Ad Manually</button>
+  <button id="autoBtn">🤖 Auto Watch Ad</button>
+  <div id="status"></div>
+  <div id="counter"></div>
+</div>
+
+<script>
+const status = document.getElementById("status");
+const counter = document.getElementById("counter");
+const rewardBox = document.getElementById("rewardBox");
+const balanceSpan = document.getElementById("balance");
+const walletBtn = document.getElementById("walletBtn");
+const withdrawBtn = document.getElementById("withdrawBtn");
+
+const c_wallet = "C1234567890"; // ID المحفظة
+const MIN_WITHDRAW = 10000;     // الحد الأدنى للسحب
+const AD_REWARD = 20;           // كل اعلان يعطي 20 شيبا
+
+// تهيئة عداد اليوم
+let today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+let adData = JSON.parse(localStorage.getItem("adData") || "{}");
+if(adData.date !== today) adData = { date: today, count: 0, balance: 0 };
+
+// تحديث العدّاد في الصفحة
+function updateCounter() {
+    counter.innerText = `📊 Ads watched today: ${adData.count}`;
+    balanceSpan.innerText = adData.balance;
+    withdrawBtn.disabled = adData.balance < MIN_WITHDRAW;
+}
+
+// إظهار مربع المكافأة
+function showReward(amount = AD_REWARD) {
+    rewardBox.innerText = `+${amount} Shiba 🪙`;
+    rewardBox.style.display = "block";
+    rewardBox.style.animation = "none";
+    void rewardBox.offsetWidth;
+    rewardBox.style.animation = "fadeOut 2s forwards";
+}
+
+// زيادة العداد بعد مشاهدة إعلان ناجح
+function incrementCounter(amount = AD_REWARD) {
+    adData.count++;
+    adData.balance += amount;
+    adData.date = today;
+    localStorage.setItem("adData", JSON.stringify(adData));
+    updateCounter();
+    showReward(amount);
+}
+
+// دالة عرض الإعلانات مع عد تنازلي 3 ثواني
+function showAds() {
+    let countdown = 3;
+    status.innerText = `⏳ Starting in ${countdown}...`;
+
+    const interval = setInterval(() => {
+        countdown--;
+        if(countdown > 0) {
+            status.innerText = `⏳ Starting in ${countdown}...`;
+        } else {
+            clearInterval(interval);
+            status.innerText = "⏳ Showing Rewarded Ad...";
+
+            show_9731148().then(() => {
+                status.innerText = "✅ Rewarded Ad finished";
+                incrementCounter();
+
+                // In-App Interstitial بعده
+                show_9731148({
+                    type: 'inApp',
+                    inAppSettings: {
+                        frequency: 2,
+                        capping: 0.1,
+                        interval: 30,
+                        timeout: 5,
+                        everyPage: false
+                    }
+                }).then(() => {
+                    status.innerText = "✅ In-App Interstitial shown!";
+                }).catch(()=>{
+                    status.innerText = "❌ In-App Ad failed!";
+                });
+
+            }).catch(()=>{ 
+                status.innerText = "❌ Rewarded Ad failed or cancelled!";
+            });
+        }
+    }, 1000);
+}
+
+// تهيئة العدّاد عند تحميل الصفحة
+updateCounter();
+
+// أزرار التحكم
+document.getElementById("manualBtn").addEventListener("click", showAds);
+document.getElementById("autoBtn").addEventListener("click", showAds);
+
+// زر المحفظة
+walletBtn.addEventListener("click", () => {
+    alert(`Wallet ID: ${c_wallet}`);
+});
+
+// زر السحب
+withdrawBtn.addEventListener("click", () => {
+    if(adData.balance >= MIN_WITHDRAW){
+        alert(`💸 Withdrawal successful!\nAmount: ${adData.balance} Shiba\nWallet: ${c_wallet}`);
+        adData.balance = 0;
+        localStorage.setItem("adData", JSON.stringify(adData));
+        updateCounter();
+    } else {
+        alert(`⚠️ Minimum withdraw is ${MIN_WITHDRAW} Shiba`);
+    }
+});
+</script>
+</body>
+</html>
